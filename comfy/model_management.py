@@ -2209,6 +2209,22 @@ def supports_int8_compute(device=None):
     if is_ixuca():
         return False
 
+    # On ROCm the eager comfy_kitchen backend runs int8 matmul through
+    # torch._int_mm -> hipBLASLt, which has no INT8 kernels on gfx10
+    # (RDNA1/RDNA2, e.g. RX 6800/6900 XT). Calling it raises
+    # HIPBLAS_STATUS_INVALID_VALUE. Treat int8 as unsupported there so the
+    # int8 formats run emulated (dequantize + fp16/bf16 matmul) instead.
+    # Exception: with --enable-triton-backend, comfy_kitchen's Triton backend
+    # implements int8_linear itself, so it is used instead of hipBLASLt.
+    if is_amd() and not (args.enable_triton_backend and not args.disable_triton_backend):
+        try:
+            target = get_torch_device() if device is None else device
+            arch = torch.cuda.get_device_properties(target).gcnArchName.split(":")[0]
+        except Exception:
+            arch = ""
+        if not arch.startswith(("gfx90a", "gfx94", "gfx95", "gfx11", "gfx12")):
+            return False
+
     return not slow_int8_compute(device)
 
 def extended_fp16_support():
