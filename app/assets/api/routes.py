@@ -549,9 +549,11 @@ async def get_asset_route(request: web.Request) -> web.Response:
 @ROUTES.get(f"/api/assets/{{id:{UUID_RE}}}/content")
 @_require_assets_feature_enabled
 async def download_asset_content(request: web.Request) -> web.Response:
-    disposition = request.query.get("disposition", "attachment").lower().strip()
-    if disposition not in {"inline", "attachment"}:
-        disposition = "attachment"
+    disposition = request.query.get("disposition")
+    if disposition is not None:
+        disposition = disposition.lower().strip()
+        if disposition not in {"inline", "attachment"}:
+            disposition = "attachment"
 
     try:
         result = resolve_asset_for_download(
@@ -594,6 +596,13 @@ async def download_asset_content(request: web.Request) -> web.Response:
     # parameters. aiohttp rejects a charset in the content_type argument with
     # ValueError, which would turn a valid inline SVG into a 500.
     content_type = content_type.split(";", 1)[0].strip() or "application/octet-stream"
+
+    # With no explicit ?disposition=, let images/video/audio open in the browser
+    # (dragging an asset to a new tab should display it, like /view did before
+    # the assets system was enabled). Other media and dangerous types (forced
+    # to attachment above) still download by default.
+    if disposition is None:
+        disposition = "inline" if content_type.startswith(("image/", "video/", "audio/")) else "attachment"
 
     safe_name = (filename or "").replace("\r", "").replace("\n", "")
     encoded = urllib.parse.quote(safe_name)
