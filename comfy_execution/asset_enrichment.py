@@ -143,3 +143,35 @@ def emit_cached_output(server: "ExecutionServer", node_id: str, meta: dict, cach
         {"node": node_id, "display_node": meta["display_node"], "output": output, "prompt_id": prompt_id},
         server.client_id,
     )
+
+
+def run_execution_time_seconds(run) -> float | None:
+    """Wall-clock duration recorded on a finished run (execution_start -> execution_success)."""
+    start = None
+    end = None
+    for event, data in run.status_messages:
+        ts = data.get("timestamp")
+        if not isinstance(ts, (int, float)):
+            continue
+        if event == "execution_start" and start is None:
+            start = ts
+        elif event == "execution_success":
+            end = ts
+    if start is None or end is None or end < start:
+        return None
+    return round((end - start) / 1000.0, 2)
+
+
+def record_asset_execution_time(asset_manager: "AssetManager", prompt_id: str, seconds: float | None) -> None:
+    """Persist the prompt's duration on its output assets (user_metadata.executionTimeInSeconds).
+
+    The asset browser shows this on cards and uses it for the longest/fastest sort; the
+    in-memory history path gets it from the queue item instead, which is why cards lost
+    the duration once they came from the asset database.
+    """
+    if seconds is None or not asset_manager.enabled:
+        return
+    try:
+        asset_manager.set_job_execution_time(prompt_id, seconds)
+    except Exception:
+        logging.warning("Failed to record execution time on assets for %s", prompt_id, exc_info=True)

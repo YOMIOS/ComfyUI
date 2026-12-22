@@ -44,7 +44,7 @@ from comfy_execution.graph_utils import GraphBuilder, is_link
 from comfy_execution.validation import LoopValidationError, validate_loops, validate_node_input
 from comfy_execution.progress import get_progress_state, reset_progress_state, activate_progress_state, clear_progress_state, add_progress_handler, WebUIProgressHandler
 from comfy_execution.utils import CurrentNodeContext, current_prompt_id
-from comfy_execution.asset_enrichment import register_executed_outputs, emit_cached_output, take_asset_previews
+from comfy_execution.asset_enrichment import register_executed_outputs, emit_cached_output, take_asset_previews, record_asset_execution_time, run_execution_time_seconds
 from comfy_execution.media_enrichment import enrich_output_with_media_metadata
 from comfy_api.internal import _ComfyNodeInternal, _NodeOutputInternal, first_real_override, is_class, make_locked_method_func
 from comfy_api.latest import io, _io
@@ -939,6 +939,7 @@ class PromptExecutor:
                     "outputs": ui_outputs,
                     "meta": meta_outputs,
                 }
+                record_asset_execution_time(self.asset_manager, prompt_id, run_execution_time_seconds(run))
                 self.server.last_node_id = None
                 if comfy.model_management.DISABLE_SMART_MEMORY:
                     comfy.model_management.unload_all_models()

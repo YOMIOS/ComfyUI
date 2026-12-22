@@ -811,6 +811,24 @@ def register_cached_output(
     )
 
 
+def set_job_execution_time(job_id: str | None, seconds: float) -> None:
+    """Store the prompt's wall-clock duration on every asset produced by that job."""
+    if not job_id:
+        return
+    with create_write_session() as session:
+        records = session.scalars(select(Asset).where(Asset.job_id == job_id)).all()
+        changed = False
+        for record in records:
+            metadata = dict(record.user_metadata or {})
+            if metadata.get("executionTimeInSeconds") == seconds:
+                continue
+            metadata["executionTimeInSeconds"] = seconds
+            record.user_metadata = metadata
+            changed = True
+        if changed:
+            session.commit()
+
+
 def register_executed_output(
     abs_path: str, job_id: str | None = None, preview_ref: dict | None = None
 ) -> RegisteredAsset | None:

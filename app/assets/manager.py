@@ -26,6 +26,7 @@ if dependencies_available():
         register_cached_output as ingest_register_cached_output,
         register_executed_output as ingest_register_executed_output,
         register_file_in_place,
+        set_job_execution_time as ingest_set_job_execution_time,
     )
     from app.assets.services.path_utils import get_known_subfolder_tags
     from app.assets.services.schemas import RegisteredAsset, UploadAssetView
@@ -68,6 +69,8 @@ class AssetManager(Protocol):
     def register_cached_output(
         self, abs_path: str, job_id: str | None
     ) -> RegisteredAsset | None: ...
+
+    def set_job_execution_time(self, job_id: str | None, seconds: float) -> None: ...
 
     def set_event_sink(self, sink: Callable[[str, dict[str, Any]], None] | None) -> None: ...
 
@@ -137,6 +140,9 @@ class NoAssets:
     def register_cached_output(
         self, abs_path: str, job_id: str | None
     ) -> RegisteredAsset | None:
+        return None
+
+    def set_job_execution_time(self, job_id: str | None, seconds: float) -> None:
         return None
 
     def set_event_sink(self, sink: Callable[[str, dict[str, Any]], None] | None) -> None:
@@ -227,6 +233,9 @@ class AssetsEnabled:
         self, abs_path: str, job_id: str | None
     ) -> RegisteredAsset | None:
         return ingest_register_cached_output(abs_path, job_id)
+
+    def set_job_execution_time(self, job_id: str | None, seconds: float) -> None:
+        ingest_set_job_execution_time(job_id, seconds)
 
     def set_event_sink(self, sink: Callable[[str, dict[str, Any]], None] | None) -> None:
         asset_seeder.set_event_sink(sink)
